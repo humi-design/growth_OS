@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}AI Analysis - GrowthOS{% endblock %}
+
+{% block page_title %}AI Analysis{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-robot me-2"></i>AI Analysis</h5>
+                    <div>
+                        <button class="btn btn-primary" onclick="runFullAnalysis()">
+                            <i class="bi bi-play me-2"></i>Run Full Analysis
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <!-- Company Analysis -->
+                        <div class="col-md-6">
+                            <div class="card bg-light mb-4">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-building me-2"></i>Company Analysis</h6>
+                                </div>
+                                <div class="card-body" id="companyAnalysis">
+                                    <p class="text-muted">Run analysis to see results</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Product Analysis -->
+                        <div class="col-md-6">
+                            <div class="card bg-light mb-4">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-box-seam me-2"></i>Product Analysis</h6>
+                                </div>
+                                <div class="card-body" id="productAnalysis">
+                                    <p class="text-muted">Run analysis to see results</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Export Intelligence -->
+                        <div class="col-md-6">
+                            <div class="card bg-light mb-4">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-globe-americas me-2"></i>Export & Import Intelligence</h6>
+                                </div>
+                                <div class="card-body" id="intelligence">
+                                    <p class="text-muted">Run analysis to see results</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Sales Opportunities -->
+                        <div class="col-md-6">
+                            <div class="card bg-light mb-4">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-lightning me-2"></i>AI Sales Opportunities</h6>
+                                </div>
+                                <div class="card-body" id="salesOpportunities">
+                                    <p class="text-muted">Run analysis to see results</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const companyId = {{ company_id }};
+
+function runFullAnalysis() {
+    Loading.show('Running AI analysis...');
+    
+    API.post(`/api/ai/analyze/${companyId}`)
+        .then(result => {
+            Loading.hide();
+            if (result.success) {
+                Toast.success('Analysis completed!');
+                displayAnalysis(result.data);
+            } else {
+                Toast.error(result.error || 'Analysis failed');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function displayAnalysis(data) {
+    // Company Analysis
+    if (data.company_analysis) {
+        const ca = data.company_analysis;
+        document.getElementById('companyAnalysis').innerHTML = `
+            <table class="table table-sm mb-0">
+                <tr><td><strong>Industry</strong></td><td>${ca.industry || '-'}</td></tr>
+                <tr><td><strong>Business Model</strong></td><td>${ca.business_model || '-'}</td></tr>
+                <tr><td><strong>Company Type</strong></td><td>${ca.company_type || '-'}</td></tr>
+                <tr><td><strong>Target Customers</strong></td><td>${ca.target_customers || '-'}</td></tr>
+                <tr><td><strong>Website Quality</strong></td><td>${ca.website_quality || '-'}</td></tr>
+            </table>
+        `;
+    }
+    
+    // Product Analysis
+    if (data.product_analysis && data.product_analysis.products) {
+        const products = data.product_analysis.products;
+        document.getElementById('productAnalysis').innerHTML = `
+            <p>Analyzed ${products.length} products</p>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped mb-0">
+                    <thead>
+                        <tr><th>Product</th><th>HS Code</th><th>OEM</th></tr>
+                    </thead>
+                    <tbody>
+                        ${products.slice(0, 10).map(p => `
+                            <tr>
+                                <td>${p.product_name || '-'}</td>
+                                <td>${p.hs_code || '-'}</td>
+                                <td>${p.oem_available ? 'Yes' : 'No'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+    
+    // Intelligence
+    if (data.intelligence) {
+        const intel = data.intelligence;
+        document.getElementById('intelligence').innerHTML = `
+            <p><strong>Export Markets:</strong> ${(intel.products_exported || []).slice(0, 5).join(', ') || '-'}</p>
+            <p><strong>Suggested Markets:</strong> ${(intel.suggested_new_markets || []).slice(0, 5).join(', ') || '-'}</p>
+            <p><strong>OEM Capability:</strong> ${intel.oem_capability ? 'Yes' : 'Unknown'}</p>
+        `;
+    }
+    
+    // Sales Opportunities
+    if (data.opportunities && data.opportunities.opportunities) {
+        const opps = data.opportunities.opportunities;
+        document.getElementById('salesOpportunities').innerHTML = opps.map(o => `
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span>${o.opportunity}</span>
+                <span class="stars">${o.rank_display || ''}</span>
+            </div>
+        `).join('');
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Email Generator - GrowthOS{% endblock %}
+
+{% block page_title %}Email Generator{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Company Info -->
+        <div class="col-lg-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-building me-2"></i>Company</h5>
+                </div>
+                <div class="card-body">
+                    <h6>{{ company.name }}</h6>
+                    <p class="text-muted">{{ company.business_category or '' }}</p>
+                    
+                    {% if company.website %}
+                    <p class="mb-1"><small><strong>Website:</strong></small></p>
+                    <a href="{{ company.website }}" target="_blank" class="text-break">{{ company.website }}</a>
+                    {% endif %}
+                    
+                    {% if company.description %}
+                    <p class="mb-1 mt-3"><small><strong>Description:</strong></small></p>
+                    <p class="text-muted small">{{ company.description[:200] }}</p>
+                    {% endif %}
+                    
+                    <a href="/companies/{{ company.id }}" class="btn btn-outline-secondary btn-sm mt-3">
+                        <i class="bi bi-arrow-left me-1"></i>Back to Company
+                    </a>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-person me-2"></i>Recipients</h5>
+                </div>
+                <div class="card-body">
+                    {% if contacts %}
+                    {% for contact in contacts %}
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="recipient" 
+                               value="{{ contact.email }}" id="email{{ contact.id }}"
+                               {% if contact.is_primary %}checked{% endif %}>
+                        <label class="form-check-label" for="email{{ contact.id }}">
+                            {{ contact.email }}
+                            {% if contact.is_primary %}<span class="badge bg-primary ms-2">Primary</span>{% endif %}
+                        </label>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <p class="text-muted">No email addresses found. Add an email address first.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Email Editor -->
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-envelope me-2"></i>Generated Email</h5>
+                    <div class="btn-group">
+                        <button class="btn btn-sm btn-outline-secondary" onclick="regenerateEmail('default')">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Regenerate
+                        </button>
+                        <button class="btn btn-sm btn-outline-warning" onclick="regenerateEmail('shorter')">
+                            <i class="bi bi-dash-lg me-1"></i>Shorter
+                        </button>
+                        <button class="btn btn-sm btn-outline-info" onclick="regenerateEmail('professional')">
+                            <i class="bi bi-briefcase me-1"></i>Professional
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if not generated %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-magic fs-1 text-muted"></i>
+                        <h5 class="mt-3">Generate a Personalized Email</h5>
+                        <p class="text-muted">Click the button below to generate an AI-powered outreach email.</p>
+                        <button class="btn btn-primary" onclick="generateEmail()">
+                            <i class="bi bi-magic me-2"></i>Generate Email
+                        </button>
+                    </div>
+                    {% else %}
+                    <div id="emailContent">
+                        <div class="mb-3">
+                            <label class="form-label">Subject</label>
+                            <input type="text" class="form-control" id="emailSubject" value="{{ generated.subject or '' }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Hook (Opening Line)</label>
+                            <input type="text" class="form-control" id="emailHook" value="{{ generated.hook or '' }}">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Body</label>
+                            <textarea class="form-control" id="emailBody" rows="8">{{ generated.body or '' }}</textarea>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-primary" onclick="saveEmail()">
+                                <i class="bi bi-save me-2"></i>Save
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="copyEmail()">
+                                <i class="bi bi-clipboard me-2"></i>Copy
+                            </button>
+                            <button class="btn btn-success" onclick="sendEmail()">
+                                <i class="bi bi-send me-2"></i>Send Email
+                            </button>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Follow-ups -->
+            {% if followups %}
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-chat-left-text me-2"></i>Follow-up Emails</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% if followups.followup_1 %}
+                        <div class="col-md-6 mb-3">
+                            <div class="card bg-light">
+                                <div class="card-header py-2">
+                                    <strong>Follow-up 1</strong>
+                                    <span class="badge bg-secondary ms-2">3-5 days after</span>
+                                </div>
+                                <div class="card-body py-2">
+                                    <p class="small mb-1"><strong>Subject:</strong> {{ followups.followup_1.subject }}</p>
+                                    <p class="small text-muted mb-2">{{ followups.followup_1.body[:100] }}...</p>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="viewFollowup(1)">View</button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if followups.followup_2 %}
+                        <div class="col-md-6 mb-3">
+                            <div class="card bg-light">
+                                <div class="card-header py-2">
+                                    <strong>Follow-up 2</strong>
+                                    <span class="badge bg-secondary ms-2">7-10 days after</span>
+                                </div>
+                                <div class="card-body py-2">
+                                    <p class="small mb-1"><strong>Subject:</strong> {{ followups.followup_2.subject }}</p>
+                                    <p class="small text-muted mb-2">{{ followups.followup_2.body[:100] }}...</p>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="viewFollowup(2)">View</button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if followups.followup_3 %}
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-header py-2">
+                                    <strong>Follow-up 3</strong>
+                                    <span class="badge bg-secondary ms-2">14-21 days after</span>
+                                </div>
+                                <div class="card-body py-2">
+                                    <p class="small mb-1"><strong>Subject:</strong> {{ followups.followup_3.subject }}</p>
+                                    <p class="small text-muted mb-2">{{ followups.followup_3.body[:100] }}...</p>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="viewFollowup(3)">View</button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const companyId = {{ company.id }};
+let currentEmailId = null;
+
+function generateEmail() {
+    Loading.show('Generating email...');
+    
+    API.post(`/api/emails/generate/${companyId}`)
+        .then(result => {
+            Loading.hide();
+            if (result.success) {
+                Toast.success('Email generated!');
+                location.reload();
+            } else {
+                Toast.error(result.error || 'Failed to generate email');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function regenerateEmail(style) {
+    Loading.show('Regenerating email...');
+    
+    API.post(`/api/emails/regenerate/${currentEmailId}`, { style })
+        .then(result => {
+            Loading.hide();
+            if (result.success) {
+                document.getElementById('emailSubject').value = result.data.subject || '';
+                document.getElementById('emailHook').value = result.data.hook || '';
+                document.getElementById('emailBody').value = result.data.body || '';
+                Toast.success('Email regenerated!');
+            } else {
+                Toast.error(result.error || 'Failed to regenerate');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function saveEmail() {
+    const data = {
+        subject: document.getElementById('emailSubject').value,
+        body: document.getElementById('emailBody').value
+    };
+    
+    if (currentEmailId) {
+        API.put(`/api/emails/${currentEmailId}`, data)
+            .then(result => {
+                Toast.success('Email saved!');
+            })
+            .catch(error => {
+                Toast.error(error.message);
+            });
+    }
+}
+
+function copyEmail() {
+    const body = document.getElementById('emailBody').value;
+    copyToClipboard(body);
+}
+
+function sendEmail() {
+    const recipient = document.querySelector('input[name="recipient"]:checked');
+    if (!recipient) {
+        Toast.warning('Please select a recipient');
+        return;
+    }
+    
+    if (!confirm('Send this email to ' + recipient.value + '?')) return;
+    
+    // Save first
+    saveEmail();
+    
+    Loading.show('Sending email...');
+    
+    API.post(`/api/emails/send/${currentEmailId}`)
+        .then(result => {
+            Loading.hide();
+            if (result.success) {
+                Toast.success('Email sent successfully!');
+                location.reload();
+            } else {
+                Toast.error(result.error || 'Failed to send email');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function viewFollowup(num) {
+    const followups = {{ followups|tojson if followups else '{}' }};
+    const followup = followups[`followup_${num}`];
+    if (followup) {
+        document.getElementById('emailSubject').value = followup.subject || '';
+        document.getElementById('emailHook').value = '';
+        document.getElementById('emailBody').value = followup.body || '';
+        
+        // Scroll to email content
+        document.getElementById('emailContent').scrollIntoView({ behavior: 'smooth' });
+    }
+}
+
+// Set current email ID if available
+{% if email_ids and email_ids.outreach %}
+currentEmailId = {{ email_ids.outreach }};
+{% endif %}
+</script>
+{% endblock %}

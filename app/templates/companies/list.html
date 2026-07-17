@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}Companies - GrowthOS{% endblock %}
+
+{% block page_title %}Companies{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label for="filterSearch" class="form-label">Search</label>
+                    <input type="text" class="form-control" id="filterSearch" placeholder="Search by name...">
+                </div>
+                <div class="col-md-2">
+                    <label for="filterStatus" class="form-label">Status</label>
+                    <select class="form-select" id="filterStatus">
+                        <option value="">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="crawled">Crawled</option>
+                        <option value="analyzed">Analyzed</option>
+                        <option value="emailed">Emailed</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="filterCountry" class="form-label">Country</label>
+                    <input type="text" class="form-control" id="filterCountry" placeholder="Country...">
+                </div>
+                <div class="col-md-3">
+                    <label for="filterCategory" class="form-label">Category</label>
+                    <input type="text" class="form-control" id="filterCategory" placeholder="Category...">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button class="btn btn-primary w-100" onclick="loadCompanies()">
+                        <i class="bi bi-filter me-2"></i>Apply Filters
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Companies Table -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="bi bi-building me-2"></i>Companies</h5>
+            <div>
+                <button class="btn btn-sm btn-outline-primary me-2" onclick="batchCrawl()">
+                    <i class="bi bi-globe me-1"></i>Batch Crawl
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="exportCompanies()">
+                    <i class="bi bi-download me-1"></i>Export
+                </button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="selectAll" onchange="toggleSelectAll()"></th>
+                            <th>Company</th>
+                            <th>Website</th>
+                            <th>Phone</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="companiesTable">
+                        <tr>
+                            <td colspan="7" class="text-center py-5">
+                                <div class="spinner mx-auto"></div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination -->
+            <div class="d-flex justify-content-between align-items-center p-3 border-top">
+                <div class="text-muted" id="paginationInfo"></div>
+                <nav>
+                    <ul class="pagination mb-0" id="pagination">
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentPage = 1;
+let totalPages = 1;
+let selectedCompanies = [];
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadCompanies();
+    
+    // Filter on enter
+    document.querySelectorAll('#filterSearch, #filterCountry, #filterCategory').forEach(input => {
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                loadCompanies();
+            }
+        });
+    });
+    
+    document.getElementById('filterStatus').addEventListener('change', loadCompanies);
+});
+
+function loadCompanies(page = 1) {
+    currentPage = page;
+    const tbody = document.getElementById('companiesTable');
+    
+    // Build query params
+    const params = new URLSearchParams({
+        page: page,
+        per_page: 20
+    });
+    
+    const status = document.getElementById('filterStatus').value;
+    const search = document.getElementById('filterSearch').value;
+    const country = document.getElementById('filterCountry').value;
+    const category = document.getElementById('filterCategory').value;
+    
+    if (status) params.append('status', status);
+    if (search) params.append('search', search);
+    if (country) params.append('country', country);
+    if (category) params.append('category', category);
+    
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-5"><div class="spinner mx-auto"></div></td></tr>';
+    
+    API.get(`/api/companies?${params.toString()}`)
+        .then(result => {
+            if (result.data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center py-5">
+                            <div class="empty-state">
+                                <i class="bi bi-building"></i>
+                                <h4>No Companies Found</h4>
+                                <p>Start by searching for leads or adjust your filters.</p>
+                                <a href="{{ url_for('leads_search') }}" class="btn btn-primary">Search Leads</a>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            totalPages = result.pagination.pages;
+            displayCompanies(result.data);
+            displayPagination(result.pagination);
+        })
+        .catch(error => {
+            Toast.error(error.message);
+        });
+}
+
+function displayCompanies(companies) {
+    const tbody = document.getElementById('companiesTable');
+    
+    tbody.innerHTML = companies.map(company => `
+        <tr data-id="${company.id}">
+            <td><input type="checkbox" class="company-checkbox" value="${company.id}" onchange="updateSelection()"></td>
+            <td>
+                <a href="/companies/${company.id}" class="text-decoration-none">
+                    <strong>${company.name}</strong>
+                </a>
+                ${company.business_category ? `<br><small class="text-muted">${company.business_category}</small>` : ''}
+            </td>
+            <td>
+                ${company.website ? `
+                    <a href="${company.website}" target="_blank" class="text-break">
+                        ${company.website.length > 35 ? company.website.substring(0, 35) + '...' : company.website}
+                    </a>
+                ` : '<span class="text-muted">No website</span>'}
+            </td>
+            <td>${company.phone || '-'}</td>
+            <td>${[company.city, company.country].filter(Boolean).join(', ') || '-'}</td>
+            <td>${renderStatusBadge(company.status)}</td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <a href="/companies/${company.id}" class="btn btn-outline-secondary" title="View">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    ${company.website && company.crawl_status !== 'completed' ? `
+                        <button onclick="crawlCompany(${company.id})" class="btn btn-outline-primary" title="Crawl">
+                            <i class="bi bi-globe"></i>
+                        </button>
+                    ` : ''}
+                    ${company.status === 'crawled' ? `
+                        <a href="/ai/analysis/${company.id}" class="btn btn-outline-info" title="AI Analysis">
+                            <i class="bi bi-robot"></i>
+                        </a>
+                    ` : ''}
+                    ${company.status === 'analyzed' || company.status === 'crawled' ? `
+                        <a href="/ai/email-generator/${company.id}" class="btn btn-outline-success" title="Generate Email">
+                            <i class="bi bi-envelope"></i>
+                        </a>
+                    ` : ''}
+                </div>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function displayPagination(pagination) {
+    const paginationEl = document.getElementById('pagination');
+    const infoEl = document.getElementById('paginationInfo');
+    
+    infoEl.textContent = `Showing ${(currentPage - 1) * 20 + 1} to ${Math.min(currentPage * 20, pagination.total)} of ${pagination.total}`;
+    
+    let html = '';
+    
+    // Previous
+    html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+        <a class="page-link" href="#" onclick="loadCompanies(${currentPage - 1})">Previous</a>
+    </li>`;
+    
+    // Pages
+    for (let i = 1; i <= Math.min(totalPages, 5); i++) {
+        html += `<li class="page-item ${currentPage === i ? 'active' : ''}">
+            <a class="page-link" href="#" onclick="loadCompanies(${i})">${i}</a>
+        </li>`;
+    }
+    
+    if (totalPages > 5) {
+        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+        html += `<li class="page-item ${currentPage === totalPages ? 'active' : ''}">
+            <a class="page-link" href="#" onclick="loadCompanies(${totalPages})">${totalPages}</a>
+        </li>`;
+    }
+    
+    // Next
+    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+        <a class="page-link" href="#" onclick="loadCompanies(${currentPage + 1})">Next</a>
+    </li>`;
+    
+    paginationEl.innerHTML = html;
+}
+
+function toggleSelectAll() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.company-checkbox');
+    checkboxes.forEach(cb => cb.checked = selectAll.checked);
+    updateSelection();
+}
+
+function updateSelection() {
+    selectedCompanies = Array.from(document.querySelectorAll('.company-checkbox:checked')).map(cb => parseInt(cb.value));
+}
+
+function crawlCompany(companyId) {
+    Loading.show('Crawling website...');
+    
+    API.post(`/api/companies/${companyId}/crawl`)
+        .then(result => {
+            Loading.hide();
+            if (result.success) {
+                Toast.success('Website crawled successfully!');
+                loadCompanies(currentPage);
+            } else {
+                Toast.error(result.error || 'Failed to crawl website');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function batchCrawl() {
+    if (selectedCompanies.length === 0) {
+        Toast.warning('Please select companies to crawl');
+        return;
+    }
+    
+    if (!confirm(`Crawl ${selectedCompanies.length} selected companies?`)) return;
+    
+    Loading.show('Crawling websites...');
+    
+    API.post('/api/companies/batch-crawl', { company_ids: selectedCompanies })
+        .then(result => {
+            Loading.hide();
+            Toast.success(`Crawled ${result.data.length} companies`);
+            loadCompanies(currentPage);
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function exportCompanies() {
+    window.location.href = '/api/export/csv';
+}
+</script>
+{% endblock %}

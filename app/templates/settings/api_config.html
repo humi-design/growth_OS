@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+
+{% block title %}API Configuration - GrowthOS{% endblock %}
+
+{% block page_title %}API Configuration{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="bi bi-plug me-2"></i>API Configurations</h5>
+            <button class="btn btn-primary" onclick="showAddModal()">
+                <i class="bi bi-plus me-2"></i>Add API
+            </button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="apiTable">
+                        <tr>
+                            <td colspan="5" class="text-center py-5">
+                                <div class="spinner mx-auto"></div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal fade" id="apiModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="apiModalTitle">Add API Configuration</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="apiId">
+                <div class="mb-3">
+                    <label class="form-label">Name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="apiName" placeholder="My API">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">API Type <span class="text-danger">*</span></label>
+                    <select class="form-select" id="apiType" onchange="updateTypeFields()">
+                        <option value="">Select type...</option>
+                        <option value="google_maps">Google Maps</option>
+                        <option value="email">Email Provider</option>
+                        <option value="ai">AI Provider</option>
+                        <option value="scraper">Web Scraper</option>
+                        <option value="custom">Custom API</option>
+                    </select>
+                </div>
+                <div id="typeFields"></div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="apiActive" checked>
+                        <label class="form-check-label" for="apiActive">
+                            Active
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveApi()">
+                    <i class="bi bi-save me-2"></i>Save
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let apiTypes = {};
+let editingId = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadApis();
+    loadApiTypes();
+});
+
+function loadApis() {
+    API.get('/api/admin/apis')
+        .then(result => {
+            displayApis(result.data);
+        })
+        .catch(error => {
+            Toast.error(error.message);
+        });
+}
+
+function displayApis(apis) {
+    const tbody = document.getElementById('apiTable');
+    
+    if (apis.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="5" class="text-center py-5">
+                    <div class="empty-state">
+                        <i class="bi bi-plug"></i>
+                        <h4>No API Configurations</h4>
+                        <p>Add your first API configuration to get started.</p>
+                        <button class="btn btn-primary" onclick="showAddModal()">
+                            <i class="bi bi-plus me-2"></i>Add API
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+        return;
+    }
+    
+    tbody.innerHTML = apis.map(api => `
+        <tr>
+            <td><strong>${api.name}</strong></td>
+            <td><span class="badge bg-secondary">${api.api_type}</span></td>
+            <td>
+                <span class="badge ${api.is_active ? 'bg-success' : 'bg-danger'}">
+                    ${api.is_active ? 'Active' : 'Inactive'}
+                </span>
+            </td>
+            <td>${formatDate(api.created_at)}</td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary" onclick="editApi(${api.id})" title="Edit">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="btn btn-outline-primary" onclick="testApi(${api.id})" title="Test">
+                        <i class="bi bi-plug"></i>
+                    </button>
+                    <button class="btn btn-outline-danger" onclick="deleteApi(${api.id})" title="Delete">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function loadApiTypes() {
+    API.get('/api/admin/api-types')
+        .then(result => {
+            apiTypes = {};
+            result.data.types.forEach(type => {
+                apiTypes[type.id] = type;
+            });
+        });
+}
+
+function updateTypeFields() {
+    const type = document.getElementById('apiType').value;
+    const container = document.getElementById('typeFields');
+    
+    if (!type || !apiTypes[type]) {
+        container.innerHTML = '';
+        return;
+    }
+    
+    const typeInfo = apiTypes[type];
+    let html = '<hr><h6>Configuration</h6>';
+    
+    typeInfo.fields.forEach(field => {
+        const inputType = field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text';
+        html += `
+            <div class="mb-3">
+                <label class="form-label">${field.label}${field.required ? ' *' : ''}</label>
+                <input type="${inputType}" class="form-control" id="config_${field.name}" 
+                       placeholder="${field.label}" ${field.required ? 'required' : ''}>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+function showAddModal() {
+    editingId = null;
+    document.getElementById('apiModalTitle').textContent = 'Add API Configuration';
+    document.getElementById('apiId').value = '';
+    document.getElementById('apiName').value = '';
+    document.getElementById('apiType').value = '';
+    document.getElementById('typeFields').innerHTML = '';
+    document.getElementById('apiActive').checked = true;
+    new bootstrap.Modal(document.getElementById('apiModal')).show();
+}
+
+function editApi(id) {
+    editingId = id;
+    API.get(`/api/admin/apis/${id}`)
+        .then(result => {
+            const api = result.data;
+            document.getElementById('apiModalTitle').textContent = 'Edit API Configuration';
+            document.getElementById('apiId').value = api.id;
+            document.getElementById('apiName').value = api.name;
+            document.getElementById('apiType').value = api.api_type;
+            document.getElementById('apiActive').checked = api.is_active;
+            
+            updateTypeFields();
+            
+            // Fill config fields
+            if (api.config_data) {
+                Object.keys(api.config_data).forEach(key => {
+                    const field = document.getElementById(`config_${key}`);
+                    if (field) field.value = api.config_data[key];
+                });
+            }
+            
+            new bootstrap.Modal(document.getElementById('apiModal')).show();
+        });
+}
+
+function saveApi() {
+    const name = document.getElementById('apiName').value;
+    const apiType = document.getElementById('apiType').value;
+    
+    if (!name || !apiType) {
+        Toast.warning('Please fill in name and type');
+        return;
+    }
+    
+    // Build config data
+    const configData = {};
+    if (apiTypes[apiType]) {
+        apiTypes[apiType].fields.forEach(field => {
+            const value = document.getElementById(`config_${field.name}`)?.value;
+            if (value) configData[field.name] = value;
+        });
+    }
+    
+    const data = {
+        name: name,
+        api_type: apiType,
+        config_data: configData,
+        is_active: document.getElementById('apiActive').checked
+    };
+    
+    const request = editingId 
+        ? API.put(`/api/admin/apis/${editingId}`, data)
+        : API.post('/api/admin/apis', data);
+    
+    request
+        .then(result => {
+            Toast.success('API configuration saved');
+            bootstrap.Modal.getInstance(document.getElementById('apiModal')).hide();
+            loadApis();
+        })
+        .catch(error => {
+            Toast.error(error.message);
+        });
+}
+
+function testApi(id) {
+    Loading.show('Testing API...');
+    
+    API.post(`/api/admin/apis/${id}/test`)
+        .then(result => {
+            Loading.hide();
+            if (result.data.success) {
+                Toast.success(result.data.message || 'Test successful');
+            } else {
+                Toast.error(result.data.message || 'Test failed');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function deleteApi(id) {
+    if (!confirm('Delete this API configuration?')) return;
+    
+    API.delete(`/api/admin/apis/${id}`)
+        .then(result => {
+            Toast.success('API deleted');
+            loadApis();
+        })
+        .catch(error => {
+            Toast.error(error.message);
+        });
+}
+</script>
+{% endblock %}

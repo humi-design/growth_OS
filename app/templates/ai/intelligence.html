@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Export Intelligence - GrowthOS{% endblock %}
+
+{% block page_title %}Export & Import Intelligence{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="bi bi-globe-americas me-2"></i>Export & Import Intelligence</h5>
+        </div>
+        <div class="card-body" id="intelligenceContent">
+            <p class="text-muted text-center py-5">Loading intelligence data...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const companyId = {{ company_id }};
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadIntelligence();
+});
+
+function loadIntelligence() {
+    API.get(`/api/ai/analysis/${companyId}`)
+        .then(result => {
+            const intelligence = result.data.find(a => a.analysis_type === 'intelligence');
+            if (intelligence && intelligence.analysis_data) {
+                displayIntelligence(intelligence.analysis_data);
+            } else {
+                document.getElementById('intelligenceContent').innerHTML = `
+                    <div class="text-center py-5">
+                        <i class="bi bi-globe-americas fs-1 text-muted"></i>
+                        <h5 class="mt-3">No Intelligence Data</h5>
+                        <p>Run AI analysis to generate export intelligence.</p>
+                        <button class="btn btn-primary" onclick="generateIntelligence()">
+                            <i class="bi bi-play me-2"></i>Generate Intelligence
+                        </button>
+                    </div>
+                `;
+            }
+        });
+}
+
+function displayIntelligence(data) {
+    document.getElementById('intelligenceContent').innerHTML = `
+        <div class="row">
+            <div class="col-md-6">
+                <h6>Products</h6>
+                <table class="table table-sm">
+                    <tr><td><strong>Manufactured</strong></td><td>${(data.products_manufactured || []).join(', ') || '-'}</td></tr>
+                    <tr><td><strong>Exported</strong></td><td>${(data.products_exported || []).join(', ') || '-'}</td></tr>
+                    <tr><td><strong>Likely Imported</strong></td><td>${(data.products_likely_imported || []).join(', ') || '-'}</td></tr>
+                </table>
+            </div>
+            <div class="col-md-6">
+                <h6>Markets</h6>
+                <table class="table table-sm">
+                    <tr><td><strong>Served</strong></td><td>${(data.countries_mentioned || []).join(', ') || '-'}</td></tr>
+                    <tr><td><strong>Export Markets</strong></td><td>${(data.possible_export_markets || []).join(', ') || '-'}</td></tr>
+                    <tr><td><strong>Import Markets</strong></td><td>${(data.potential_import_markets || []).join(', ') || '-'}</td></tr>
+                </table>
+            </div>
+        </div>
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <h6>Capabilities</h6>
+                <table class="table table-sm">
+                    <tr><td><strong>OEM</strong></td><td>${data.oem_capability ? 'Yes' : 'Unknown'}</td></tr>
+                    <tr><td><strong>Private Label</strong></td><td>${data.private_label_capability ? 'Yes' : 'Unknown'}</td></tr>
+                    <tr><td><strong>Production Capacity</strong></td><td>${data.production_capacity || '-'}</td></tr>
+                </table>
+            </div>
+            <div class="col-md-6">
+                <h6>Margin Estimation</h6>
+                <p><strong>Category:</strong> ${data.margin_estimation?.category || '-'}</p>
+                <p><strong>Confidence:</strong> ${data.margin_estimation?.confidence || '-'}</p>
+                <p><strong>Reasoning:</strong> ${data.margin_estimation?.reasoning || '-'}</p>
+            </div>
+        </div>
+    `;
+}
+
+function generateIntelligence() {
+    Loading.show('Generating intelligence...');
+    
+    API.post(`/api/ai/intelligence/${companyId}`)
+        .then(result => {
+            Loading.hide();
+            if (result.success) {
+                Toast.success('Intelligence generated!');
+                displayIntelligence(result.data);
+            } else {
+                Toast.error(result.error || 'Failed');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+</script>
+{% endblock %}
