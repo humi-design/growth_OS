@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - GrowthOS{% endblock %}
+
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Settings Navigation -->
+        <div class="col-lg-3">
+            <div class="card">
+                <div class="list-group list-group-flush">
+                    <a href="#smtp" class="list-group-item list-group-item-action active" data-bs-toggle="list">
+                        <i class="bi bi-envelope me-2"></i>SMTP Settings
+                    </a>
+                    <a href="#ollama" class="list-group-item list-group-item-action" data-bs-toggle="list">
+                        <i class="bi bi-robot me-2"></i>AI Settings
+                    </a>
+                    <a href="#crawler" class="list-group-item list-group-item-action" data-bs-toggle="list">
+                        <i class="bi bi-globe me-2"></i>Crawler Settings
+                    </a>
+                    <a href="#profile" class="list-group-item list-group-item-action" data-bs-toggle="list">
+                        <i class="bi bi-person me-2"></i>Profile
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Settings Content -->
+        <div class="col-lg-9">
+            <!-- SMTP Settings -->
+            <div class="card mb-4" id="smtp">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-envelope me-2"></i>SMTP Settings</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">SMTP Host</label>
+                                <input type="text" class="form-control" id="smtpHost" placeholder="smtp.gmail.com">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Port</label>
+                                <input type="number" class="form-control" id="smtpPort" value="587">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Username</label>
+                                <input type="text" class="form-control" id="smtpUser" placeholder="your-email@gmail.com">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Password</label>
+                                <input type="password" class="form-control" id="smtpPassword" placeholder="App password">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">From Email</label>
+                                <input type="email" class="form-control" id="smtpFromEmail" placeholder="your-email@gmail.com">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">From Name</label>
+                                <input type="text" class="form-control" id="smtpFromName" value="GrowthOS">
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="smtpUseTls" checked>
+                                <label class="form-check-label" for="smtpUseTls">
+                                    Use TLS
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary" onclick="saveSmtpSettings()">
+                            <i class="bi bi-save me-2"></i>Save Settings
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="testSmtpConnection()">
+                            <i class="bi bi-plug me-2"></i>Test Connection
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- AI Settings -->
+            <div class="card mb-4" id="ollama">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-robot me-2"></i>AI Settings (Ollama)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label class="form-label">Ollama URL</label>
+                                <input type="text" class="form-control" id="ollamaUrl" value="http://localhost:11434">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Model</label>
+                                <input type="text" class="form-control" id="ollamaModel" value="qwen3">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary" onclick="saveOllamaSettings()">
+                            <i class="bi bi-save me-2"></i>Save Settings
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="testOllamaConnection()">
+                            <i class="bi bi-plug me-2"></i>Test Connection
+                        </button>
+                    </div>
+                    <div id="ollamaStatus" class="mt-3"></div>
+                </div>
+            </div>
+            
+            <!-- Crawler Settings -->
+            <div class="card mb-4" id="crawler">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-globe me-2"></i>Crawler Settings</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Timeout (seconds)</label>
+                                <input type="number" class="form-control" id="crawlTimeout" value="30">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Max Retries</label>
+                                <input type="number" class="form-control" id="crawlMaxRetries" value="3">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Max Depth</label>
+                                <input type="number" class="form-control" id="crawlMaxDepth" value="2">
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="saveCrawlerSettings()">
+                        <i class="bi bi-save me-2"></i>Save Settings
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Profile -->
+            <div class="card" id="profile">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-person me-2"></i>Profile</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Username</label>
+                                <input type="text" class="form-control" value="{{ current_user.username }}" readonly>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" class="form-control" value="{{ current_user.email }}" readonly>
+                            </div>
+                        </div>
+                    </div>
+                    <hr>
+                    <h6>Change Password</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Current Password</label>
+                                <input type="password" class="form-control" id="currentPassword">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">New Password</label>
+                                <input type="password" class="form-control" id="newPassword">
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="changePassword()">
+                        <i class="bi bi-key me-2"></i>Change Password
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadSettings();
+});
+
+function loadSettings() {
+    API.get('/api/settings')
+        .then(result => {
+            if (result.success) {
+                const settings = result.data;
+                
+                // SMTP
+                if (settings.smtp) {
+                    document.getElementById('smtpHost').value = settings.smtp.host || '';
+                    document.getElementById('smtpPort').value = settings.smtp.port || 587;
+                    document.getElementById('smtpUser').value = settings.smtp.user || '';
+                    document.getElementById('smtpFromEmail').value = settings.smtp.from_email || '';
+                    document.getElementById('smtpFromName').value = settings.smtp.from_name || 'GrowthOS';
+                    document.getElementById('smtpUseTls').checked = settings.smtp.use_tls !== false;
+                }
+                
+                // Ollama
+                if (settings.ollama) {
+                    document.getElementById('ollamaUrl').value = settings.ollama.url || '';
+                    document.getElementById('ollamaModel').value = settings.ollama.model || 'qwen3';
+                }
+                
+                // Crawler
+                if (settings.crawler) {
+                    document.getElementById('crawlTimeout').value = settings.crawler.timeout || 30;
+                    document.getElementById('crawlMaxRetries').value = settings.crawler.max_retries || 3;
+                    document.getElementById('crawlMaxDepth').value = settings.crawler.max_depth || 2;
+                }
+            }
+        });
+}
+
+function saveSmtpSettings() {
+    const data = {
+        smtp: {
+            host: document.getElementById('smtpHost').value,
+            port: parseInt(document.getElementById('smtpPort').value),
+            user: document.getElementById('smtpUser').value,
+            password: document.getElementById('smtpPassword').value,
+            from_email: document.getElementById('smtpFromEmail').value,
+            from_name: document.getElementById('smtpFromName').value,
+            use_tls: document.getElementById('smtpUseTls').checked
+        }
+    };
+    
+    API.put('/api/settings', data)
+        .then(result => {
+            Toast.success(result.message || 'Settings saved');
+        })
+        .catch(error => {
+            Toast.error(error.message);
+        });
+}
+
+function testSmtpConnection() {
+    Loading.show('Testing connection...');
+    
+    const data = {
+        host: document.getElementById('smtpHost').value,
+        port: parseInt(document.getElementById('smtpPort').value),
+        username: document.getElementById('smtpUser').value,
+        password: document.getElementById('smtpPassword').value,
+        use_tls: document.getElementById('smtpUseTls').checked
+    };
+    
+    API.post('/api/settings/test-smtp', data)
+        .then(result => {
+            Loading.hide();
+            if (result.data.success) {
+                Toast.success('Connection successful!');
+            } else {
+                Toast.error(result.data.message || 'Connection failed');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function saveOllamaSettings() {
+    const data = {
+        ollama: {
+            url: document.getElementById('ollamaUrl').value,
+            model: document.getElementById('ollamaModel').value
+        }
+    };
+    
+    API.put('/api/settings', data)
+        .then(result => {
+            Toast.success(result.message || 'Settings saved');
+        })
+        .catch(error => {
+            Toast.error(error.message);
+        });
+}
+
+function testOllamaConnection() {
+    Loading.show('Testing connection...');
+    
+    const data = {
+        url: document.getElementById('ollamaUrl').value,
+        model: document.getElementById('ollamaModel').value
+    };
+    
+    API.post('/api/settings/test-ollama', data)
+        .then(result => {
+            Loading.hide();
+            const statusEl = document.getElementById('ollamaStatus');
+            if (result.data.connected) {
+                statusEl.innerHTML = '<div class="alert alert-success mb-0"><i class="bi bi-check-circle me-2"></i>Connected to Ollama successfully!</div>';
+            } else {
+                statusEl.innerHTML = '<div class="alert alert-danger mb-0"><i class="bi bi-x-circle me-2"></i>Could not connect to Ollama. Make sure it\'s running.</div>';
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function saveCrawlerSettings() {
+    const data = {
+        crawler: {
+            timeout: parseInt(document.getElementById('crawlTimeout').value),
+            max_retries: parseInt(document.getElementById('crawlMaxRetries').value),
+            max_depth: parseInt(document.getElementById('crawlMaxDepth').value)
+        }
+    };
+    
+    API.put('/api/settings', data)
+        .then(result => {
+            Toast.success(result.message || 'Settings saved');
+        })
+        .catch(error => {
+            Toast.error(error.message);
+        });
+}
+
+function changePassword() {
+    const currentPassword = document.getElementById('currentPassword').value;
+    const newPassword = document.getElementById('newPassword').value;
+    
+    if (!currentPassword || !newPassword) {
+        Toast.warning('Please fill in both password fields');
+        return;
+    }
+    
+    API.post('/api/auth/change-password', {
+        current_password: currentPassword,
+        new_password: newPassword
+    })
+        .then(result => {
+            Toast.success(result.message || 'Password changed');
+            document.getElementById('currentPassword').value = '';
+            document.getElementById('newPassword').value = '';
+        })
+        .catch(error => {
+            Toast.error(error.message);
+        });
+}
+</script>
+{% endblock %}

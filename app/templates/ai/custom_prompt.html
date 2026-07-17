@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Custom AI Prompt - GrowthOS{% endblock %}
+
+{% block page_title %}Custom AI Prompt{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-chat-left-text me-2"></i>Ask a Question</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Your Question</label>
+                        <textarea class="form-control" id="customPrompt" rows="6" 
+                                  placeholder="e.g., Summarize this company, suggest export markets, write a proposal..."></textarea>
+                    </div>
+                    <button class="btn btn-primary w-100" onclick="sendPrompt()">
+                        <i class="bi bi-send me-2"></i>Ask AI
+                    </button>
+                    
+                    <hr class="my-4">
+                    
+                    <h6>Example Questions</h6>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button class="btn btn-sm btn-outline-secondary" onclick="setPrompt('Summarize this company in a few sentences')">
+                            Summarize
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="setPrompt('Suggest 5 potential export markets for their products')">
+                            Export Markets
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="setPrompt('Write a B2B partnership proposal email')">
+                            Partnership Email
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="setPrompt('Analyze their certifications and what they mean')">
+                            Analyze Certifications
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="setPrompt('Suggest a pricing strategy for their products')">
+                            Pricing Strategy
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>History</h5>
+                </div>
+                <div class="card-body p-0" id="historyList">
+                    <p class="text-muted p-3">No history yet</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-robot me-2"></i>AI Response</h5>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="copyResponse()" id="copyBtn" disabled>
+                        <i class="bi bi-clipboard me-1"></i>Copy
+                    </button>
+                </div>
+                <div class="card-body" id="responseArea" style="min-height: 400px;">
+                    <p class="text-muted text-center">Ask a question to get an AI response.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const companyId = {{ company_id }};
+let currentResponse = '';
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadHistory();
+});
+
+function setPrompt(text) {
+    document.getElementById('customPrompt').value = text;
+}
+
+function sendPrompt() {
+    const prompt = document.getElementById('customPrompt').value.trim();
+    if (!prompt) {
+        Toast.warning('Please enter a question');
+        return;
+    }
+    
+    Loading.show('AI is thinking...');
+    
+    API.post(`/api/ai/custom-prompt/${companyId}`, { prompt })
+        .then(result => {
+            Loading.hide();
+            if (result.success) {
+                currentResponse = result.data.response;
+                document.getElementById('responseArea').innerHTML = `
+                    <div style="white-space: pre-wrap;">${currentResponse}</div>
+                `;
+                document.getElementById('copyBtn').disabled = false;
+                loadHistory();
+                document.getElementById('customPrompt').value = '';
+            } else {
+                Toast.error(result.error || 'Failed to get response');
+            }
+        })
+        .catch(error => {
+            Loading.hide();
+            Toast.error(error.message);
+        });
+}
+
+function copyResponse() {
+    copyToClipboard(currentResponse);
+}
+
+function loadHistory() {
+    API.get(`/api/ai/custom-prompt/${companyId}/history`)
+        .then(result => {
+            const history = result.data || [];
+            const container = document.getElementById('historyList');
+            
+            if (history.length === 0) {
+                container.innerHTML = '<p class="text-muted p-3">No history yet</p>';
+                return;
+            }
+            
+            container.innerHTML = history.slice(0, 10).map(h => `
+                <div class="p-3 border-bottom cursor-pointer" onclick="viewHistory(${h.id})">
+                    <p class="mb-1 text-truncate"><strong>Q:</strong> ${h.prompt}</p>
+                    <small class="text-muted">${formatDateTime(h.created_at)}</small>
+                </div>
+            `).join('');
+        });
+}
+
+function viewHistory(id) {
+    API.get(`/api/ai/custom-prompt/${companyId}/history`)
+        .then(result => {
+            const item = result.data.find(h => h.id === id);
+            if (item) {
+                document.getElementById('responseArea').innerHTML = `
+                    <div class="mb-3">
+                        <strong>Question:</strong>
+                        <p>${item.prompt}</p>
+                    </div>
+                    <hr>
+                    <div style="white-space: pre-wrap;">${item.response}</div>
+                `;
+                currentResponse = item.response;
+                document.getElementById('copyBtn').disabled = false;
+            }
+        });
+}
+</script>
+{% endblock %}

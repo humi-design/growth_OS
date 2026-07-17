@@ -1,0 +1,42 @@
+# GrowthOS Application Configuration
+# This file contains application defaults
+
+app:
+  name: "GrowthOS"
+  version: "1.0.0"
+  debug: true
+  
+database:
+  pool_size: 10
+  pool_recycle: 3600
+  echo: false
+
+crawler:
+  pages_to_crawl:
+    - "/"
+    - "/about"
+    - "/about-us"
+    - "/contact"
+    - "/contact-us"
+    - "/products"
+    - "/product"
+    - "/services"
+    - "/service"
+  pages_to_skip:
+    - "/blog"
+    - "/news"
+    - "/careers"
+    - "/jobs"
+    - "/privacy"
+    - "/terms"
+    - "/cookies"
+    - "/sitemap"
+    - "/robots.txt"
+
+email:
+  default_signature: "\n\nBest regards,\nGrowthOS Team"
+  max_followups: 3
+
+export:
+  default_format: "xlsx"
+  include_raw_json: true

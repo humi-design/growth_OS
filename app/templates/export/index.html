@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Export - GrowthOS{% endblock %}
+
+{% block page_title %}Export & Import Analysis{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <!-- Export Options -->
+        <div class="col-lg-6">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-download me-2"></i>Export Data</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-4">
+                        <h6>Export Format</h6>
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="card bg-light h-100" onclick="selectFormat('csv')" style="cursor: pointer;">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-file-earmark-spreadsheet fs-1 text-success mb-2"></i>
+                                        <h6>CSV Format</h6>
+                                        <p class="small text-muted mb-0">Compatible with Excel, Google Sheets</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="card bg-light h-100" onclick="selectFormat('excel')" style="cursor: pointer;">
+                                    <div class="card-body text-center">
+                                        <i class="bi bi-file-earmark-excel fs-1 text-success mb-2"></i>
+                                        <h6>Excel Format</h6>
+                                        <p class="small text-muted mb-0">Multiple sheets, formatted</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Export Scope</label>
+                        <select class="form-select" id="exportScope">
+                            <option value="all">All Companies</option>
+                            <option value="crawled">Crawled Only</option>
+                            <option value="analyzed">Analyzed Only</option>
+                            <option value="with_emails">With Emails</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Country Filter (optional)</label>
+                        <input type="text" class="form-control" id="exportCountry" placeholder="e.g., China, Germany">
+                    </div>
+                    
+                    <button class="btn btn-primary" onclick="exportData()">
+                        <i class="bi bi-download me-2"></i>Export Data
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Statistics -->
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-pie-chart me-2"></i>Data Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <div class="border rounded p-3 text-center">
+                                <div class="fs-3 fw-bold text-primary" id="totalCompanies">-</div>
+                                <div class="text-muted small">Total Companies</div>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="border rounded p-3 text-center">
+                                <div class="fs-3 fw-bold text-success" id="totalProducts">-</div>
+                                <div class="text-muted small">Products</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="border rounded p-3 text-center">
+                                <div class="fs-3 fw-bold text-info" id="totalEmails">-</div>
+                                <div class="text-muted small">Email Addresses</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="border rounded p-3 text-center">
+                                <div class="fs-3 fw-bold text-warning" id="totalAnalysis">-</div>
+                                <div class="text-muted small">AI Analyses</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let selectedFormat = 'excel';
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadStats();
+});
+
+function selectFormat(format) {
+    selectedFormat = format;
+    Toast.info(`Selected ${format.toUpperCase()} format`);
+}
+
+function loadStats() {
+    API.get('/api/companies/stats')
+        .then(result => {
+            if (result.success) {
+                document.getElementById('totalCompanies').textContent = result.data.total_leads || 0;
+                document.getElementById('totalEmails').textContent = result.data.emails_found || 0;
+                document.getElementById('totalAnalysis').textContent = result.data.companies_analyzed || 0;
+            }
+        });
+    
+    API.get('/api/companies?per_page=1')
+        .then(result => {
+            // Products count would need separate endpoint
+        });
+}
+
+function exportData() {
+    const scope = document.getElementById('exportScope').value;
+    const country = document.getElementById('exportCountry').value;
+    
+    const data = {};
+    if (country) data.country = country;
+    
+    switch (scope) {
+        case 'crawled': data.status = 'crawled'; break;
+        case 'analyzed': data.status = 'analyzed'; break;
+    }
+    
+    Loading.show('Preparing export...');
+    
+    if (selectedFormat === 'csv') {
+        API.post('/api/export/csv', data)
+            .then(result => {
+                Loading.hide();
+                // The response will be the CSV file
+            })
+            .catch(error => {
+                Loading.hide();
+                Toast.error(error.message);
+            });
+    } else {
+        window.location.href = '/api/export/excel';
+    }
+}
+</script>
+{% endblock %}
